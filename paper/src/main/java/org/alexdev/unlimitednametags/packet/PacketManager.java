@@ -60,13 +60,16 @@ public class PacketManager {
             if (!isCurrent(user) || connections.get(user) != state || !state.completeSpawn(entityId, token)) return;
             plugin.getNametagManager().getPacketDisplayByEntityId(entityId).ifPresent(row ->
                     ((PacketNameTag) row).sendPassengersPacket(user));
-            plugin.getPlayerListener().getPlayerFromEntityId(entityId).ifPresent(owner ->
-                    plugin.getTaskScheduler().runTask(() -> {
-                        final Player viewer = plugin.getPlayerListener().getPlayer(user.getUUID());
-                        if (viewer != null && knowsOwner(user, owner)) {
-                            plugin.getNametagManager().updateDisplay(viewer, owner);
-                        }
-                    }));
+            plugin.getPlayerListener().getPlayerFromEntityId(entityId).ifPresent(owner -> {
+                final Player viewer = plugin.getPlayerListener().getPlayer(user.getUUID());
+                if (viewer == null) return;
+                // The viewer's entity scheduler: the region thread on Folia, the main thread elsewhere.
+                plugin.getTaskScheduler().runTask(viewer, () -> {
+                    if (plugin.getPlayerListener().getPlayer(user.getUUID()) == viewer && knowsOwner(user, owner)) {
+                        plugin.getNametagManager().showTrackedDisplay(viewer, owner);
+                    }
+                });
+            });
         };
     }
 
