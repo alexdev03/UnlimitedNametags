@@ -1,5 +1,7 @@
 package org.alexdev.unlimitednametags.listeners;
 
+import com.github.retrooper.packetevents.PacketEvents;
+import com.github.retrooper.packetevents.protocol.player.User;
 import lombok.Getter;
 import org.alexdev.unlimitednametags.UnlimitedNameTags;
 import org.alexdev.unlimitednametags.data.ConcurrentSetMultimap;
@@ -74,7 +76,7 @@ public class TrackerManager {
         if (isTrackingVetoed(player.getUniqueId(), target.getUniqueId())) return;
         if (player.hasMetadata("NPC") || target.hasMetadata("NPC"))
             return;
-        if (target.hasPotionEffect(org.bukkit.potion.PotionEffectType.INVISIBILITY))
+        if (isInvisible(target))
             return;
 
         if (trackedPlayers.containsEntry(player.getUniqueId(), target.getUniqueId())) {
@@ -84,7 +86,19 @@ public class TrackerManager {
         trackedPlayers.put(player.getUniqueId(), target.getUniqueId());
         trackedBy.put(target.getUniqueId(), player.getUniqueId());
 
-        plugin.getNametagManager().updateDisplay(player, target);
+        // Until the owner SPAWN reaches this viewer an early show is refused by the platform eligibility gate;
+        // PacketManager.trackSpawn shows once the spawn was sent.
+        final User user = PacketEvents.getAPI().getPlayerManager().getUser(player);
+        if (!plugin.getPacketManager().knowsOwner(user, target)) {
+            return;
+        }
+
+        plugin.getNametagManager().showTrackedDisplay(player, target);
+    }
+
+    // Package-private seam: PotionEffectType cannot be initialised without a running server.
+    boolean isInvisible(@NotNull Player target) {
+        return target.hasPotionEffect(org.bukkit.potion.PotionEffectType.INVISIBILITY);
     }
 
     /**

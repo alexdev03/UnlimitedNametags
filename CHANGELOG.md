@@ -14,6 +14,21 @@
 - **Per-line TEXT visibility**: each `NametagLine` can define `when` (JEXL, PlaceholderAPI-expanded) in addition to the group-level `DisplayGroup.when`. The group-level condition is evaluated first; then each line condition decides whether that line contributes to the final multi-line component.
 - **`common` packet core**: `PacketNameTag`, package-private `TextPacketNameTag`, `ItemPacketNameTag`, `BlockPacketNameTag`, `TextNametagSupport` (UUID + PacketEvents/EntityLib, no Bukkit). Platform bridges: `NametagRuntime`, `NametagPlatformBridge`, `NametagMaterialBridge` with Bukkit implementations in **`paper`**. **`paper`** exposes thin `PaperTextPacketNameTag` / `PaperItemPacketNameTag` / `PaperBlockPacketNameTag` (extend common types, implement `PaperNametagRow`) and **`PacketNameTags.create(...)`** for `UNTPaperAPI` / `Player` APIs.
 
+### Fixes
+
+- **Folia / Canvas tick threads**: no longer wait on the nametag lifecycle lock when a player starts tracking another player. The refresh after a track is queued and served by the next refresh sweep (or run asynchronously for relational and compact-stack groups).
+- **Folia spawn show**: the nametag show after a player spawn now runs on the viewer's entity scheduler instead of the Folia global region tick.
+- **Duplicate show**: the nametag is shown once per track (after the owner spawn reaches the viewer) instead of twice.
+
+### Changed
+
+- **API behaviour**: `PlayerNametagShowEvent` / `PlayerNametagVisibilityEvent` no longer fire for the early refused show attempt on track. `PlayerNametagRefreshEvent` for a newly tracking viewer may fire up to one refresh interval later and off the main thread. `UntNametagManager.updateDisplay(UUID, UUID)` still refreshes synchronously.
+- **Stale sessions**: `refresh(Player, boolean)` and `swapNametag(Player, NameTag)` now ignore a `Player` object that is no longer the registered online session (e.g. captured before a quit or rejoin), so they cannot re-create rows for a departed player.
+
+### Performance
+
+- **Nametag resolution**: no longer runs permission checks when an override is set.
+
 ## 2.0.0
 
 ### Breaking changes
