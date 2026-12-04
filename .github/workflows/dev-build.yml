@@ -1,0 +1,66 @@
+name: Dev build
+
+on:
+  push:
+    branches:
+      - dev
+      - ci/dev-build
+
+concurrency:
+  group: dev-build-${{ github.ref }}
+  cancel-in-progress: false
+
+permissions:
+  contents: read
+
+jobs:
+  build:
+    runs-on: ubuntu-latest
+    timeout-minutes: 20
+
+    steps:
+      - name: Checkout
+        uses: actions/checkout@v4
+
+      - name: Set up Java
+        uses: actions/setup-java@v4
+        with:
+          distribution: temurin
+          cache: gradle
+          java-version: |
+            25
+            21
+
+      - name: Build
+        run: >
+          bash ./gradlew clean test shadowJar --no-daemon
+          -Dorg.gradle.java.installations.fromEnv=JAVA_HOME_25_X64
+          -Dorg.gradle.java.installations.auto-download=false
+
+      - name: Package
+        run: |
+          SHORT="${GITHUB_SHA::7}"
+          cp target/UnlimitedNametags.jar "UnlimitedNameTags-${SHORT}.jar"
+          echo "SHORT=${SHORT}" >> "$GITHUB_ENV"
+          echo "JAR=UnlimitedNameTags-${SHORT}.jar" >> "$GITHUB_ENV"
+
+      - name: Post to Discord
+        if: github.ref == 'refs/heads/dev'
+        env:
+          WEBHOOK: ${{ secrets.DISCORD_DEV_BUILDS_WEBHOOK }}
+          COMMIT_SUBJECT: ${{ github.event.head_commit.message }}
+          COMMIT_AUTHOR: ${{ github.event.head_commit.author.name }}
+          REPO_URL: ${{ github.server_url }}/${{ github.repository }}
+        run: |
+          SUBJECT="$(printf '%s' "$COMMIT_SUBJECT" | head -n1 | cut -c1-200)"
+          SUM="$(sha256sum "$JAR" | cut -d' ' -f1)"
+          PAYLOAD="$(jq -n \
+            --arg sha "$GITHUB_SHA" --arg short "$SHORT" --arg url "$REPO_URL" \
+            --arg subject "$SUBJECT" --arg author "$COMMIT_AUTHOR" --arg sum "$SUM" \
+            '{username: "UNT Dev Builds",
+              allowed_mentions: {parse: []},
+              content: ("**Commit [`" + $short + "`](" + $url + "/commit/" + $sha + ")** (`dev`) by " + $author + "\n> " + $subject + "\n\nJava 25 · Paper/Folia 1.19+ · SHA-256 `" + $sum + "`")}')"
+          curl -fsS --retry 3 --retry-all-errors \
+            -F "payload_json=${PAYLOAD}" \
+            -F "files[0]=@${JAR};filename=${JAR}" \
+            "${WEBHOOK}?wait=true" -o /dev/null
