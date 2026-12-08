@@ -133,7 +133,7 @@ tasks.build {
 
 tasks {
     runServer {
-        minecraftVersion("26.3")
+        minecraftVersion("26.4")
 
         downloadPlugins {
             //hangar("PlaceholderAPI", "2.12.2")
@@ -142,7 +142,7 @@ tasks {
             modrinth("essentialsx", "2.22.0")
             modrinth("pworlds", "2.1.0")
             github("MiniPlaceholders", "MiniPlaceholders", "3.2.0", "MiniPlaceholders-Paper-3.2.0.jar")
-            modrinth("packetevents", "2.14.0+spigot")
+            modrinth("packetevents", "2.15.0+spigot")
             github("MilkBowl", "Vault", "1.7.3", "Vault.jar")
             github("FeatherMC", "feather-server-api", "v0.0.5", "feather-server-api-0.0.5-bukkit.jar")
             github("LabyMod", "labymod4-server-api", "1.0.6", "labymod-server-api-bukkit-1.0.6.jar")
