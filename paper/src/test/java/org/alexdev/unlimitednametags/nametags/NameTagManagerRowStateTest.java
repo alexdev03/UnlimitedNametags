@@ -1,6 +1,10 @@
 package org.alexdev.unlimitednametags.nametags;
 
+import com.github.retrooper.packetevents.PacketEvents;
+import com.github.retrooper.packetevents.PacketEventsAPI;
+import com.github.retrooper.packetevents.manager.server.ServerVersion;
 import com.google.common.collect.Sets;
+import me.tofaa.entitylib.meta.display.TextDisplayMeta;
 import org.alexdev.unlimitednametags.UnlimitedNameTags;
 import org.alexdev.unlimitednametags.config.Settings;
 import org.alexdev.unlimitednametags.packet.PacketNameTag;
@@ -23,6 +27,29 @@ import static org.mockito.Mockito.*;
  * range, and the owner was shown their own rows even though {@code showCurrentNameTag} is off.
  */
 class NameTagManagerRowStateTest {
+
+    @Test
+    void viewerRefreshDoesNotUndoObscuredLineOfSight() throws Exception {
+        final Fixture f = new Fixture();
+        final var visibility = f.plugin.getConfigManager().getSettings().getVisibility();
+        when(visibility.getThroughWallMode()).thenReturn(Settings.ThroughWallMode.OBSCURED);
+        final var api = mock(PacketEventsAPI.class, RETURNS_DEEP_STUBS);
+        when(api.getSettings().getResourceProvider()).thenReturn(getClass().getClassLoader()::getResourceAsStream);
+        when(api.getServerManager().getVersion()).thenReturn(ServerVersion.V_1_21_10);
+        try (var events = mockStatic(PacketEvents.class)) {
+            events.when(PacketEvents::getAPI).thenReturn(api);
+            final var meta = mock(TextDisplayMeta.class);
+            when(meta.isSeeThrough()).thenReturn(true);
+            final var group = Settings.DisplayGroup.builder().build();
+            f.manager.applyTextVisualState(f.row, group, meta, false);
+            f.manager.applyTextVisualState(f.row, group, meta, true);
+            verify(meta, never()).setSeeThrough(anyBoolean());
+
+            when(visibility.getThroughWallMode()).thenReturn(Settings.ThroughWallMode.HIDE);
+            f.manager.applyTextVisualState(f.row, group, meta, false);
+            verify(meta).setSeeThrough(false);
+        }
+    }
 
     private static final float Y_OFFSET = 0.25f;
     private static final float VIEW_DISTANCE = 60f;

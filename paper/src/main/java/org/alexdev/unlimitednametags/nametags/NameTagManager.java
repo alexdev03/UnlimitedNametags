@@ -1078,7 +1078,7 @@ public class NameTagManager implements UntNametagManagerPaper {
         display.modifyTextAll(meta -> applyTextVisualState(display, displayGroup, meta, force));
     }
 
-    private void applyTextVisualState(@NotNull PacketNameTag display, @NotNull Settings.DisplayGroup displayGroup,
+    void applyTextVisualState(@NotNull PacketNameTag display, @NotNull Settings.DisplayGroup displayGroup,
             @NotNull TextDisplayMeta meta, boolean force) {
         final boolean shadowed = displayGroup.effectiveBackground().shadowed();
         final Settings.ThroughWallMode throughWallMode = plugin.getConfigManager().getSettings()
@@ -1094,7 +1094,9 @@ public class NameTagManager implements UntNametagManagerPaper {
         if (force || meta.getBackgroundColor() != backgroundColor) {
             meta.setBackgroundColor(backgroundColor);
         }
-        if (force || meta.isSeeThrough() != seeThrough) {
+        // OBSCURED is owned by the per-viewer line-of-sight pass. Clearing the bit here
+        // would invalidate its cached snapshot on every text refresh, including forced ones.
+        if (throughWallMode != Settings.ThroughWallMode.OBSCURED && (force || meta.isSeeThrough() != seeThrough)) {
             meta.setSeeThrough(seeThrough);
         }
     }
@@ -1600,7 +1602,10 @@ public class NameTagManager implements UntNametagManagerPaper {
             tag.clearObscuredPresentationTracking();
             if (tag.isTextDisplay()) {
                 applyTextVisualState(tag, tag.getDisplayGroup(), true);
-                if (throughWallMode != Settings.ThroughWallMode.OBSCURED) {
+                if (throughWallMode == Settings.ThroughWallMode.OBSCURED) {
+                    // Reset the old mode once; tracking was invalidated above for the next visibility pass.
+                    tag.setSeeThrough(false);
+                } else {
                     tag.setTextOpacity(tag.isSneaking() ? sneakOpacity : (byte) -1);
                 }
             }

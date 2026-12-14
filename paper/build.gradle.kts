@@ -58,6 +58,10 @@ dependencies {
     testRuntimeOnly("org.junit.platform:junit-platform-launcher")
     testImplementation(libs.paperApi)
     testImplementation(libs.packeteventsSpigot)
+    testCompileOnly(libs.entityLib) {
+        exclude(group = "com.github.retrooper", module = "packetevents-spigot")
+        exclude(group = "com.github.retrooper", module = "packetevents-api")
+    }
 }
 
 tasks.withType<Test>().configureEach {
